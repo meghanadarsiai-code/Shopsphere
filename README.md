@@ -1,33 +1,72 @@
-# ShopSphere — Full-Stack E-Commerce & Seller Analytics Platform
+# ShopSphere — Full-Stack Multi-Category E-Commerce & Seller Analytics Platform
 
-ShopSphere is a full-stack multi-category marketplace and real-time seller command center built with **Python, Django, Django REST Framework, SimpleJWT, and Tailwind CSS**.
+🔗 **Live Deployed Application:** [https://shopsphere-x1gi.onrender.com](https://shopsphere-x1gi.onrender.com)  
+*(Note: Hosted on Render's free tier—if the server wakes from sleep, allow ~30 seconds for initial load and click **⚡ Load 16 Products** in the top navigation bar to populate all 36 catalog items.)*
+
+---
+
+## Project Overview
+**ShopSphere** is an end-to-end, full-stack e-commerce marketplace and executive seller analytics platform built with **Python, Django, Django REST Framework, SimpleJWT, and Tailwind CSS**.
+
+Designed to mirror real-world multi-category platforms like Amazon and Flipkart, ShopSphere combines a responsive customer storefront with a live **Seller Hub** command center. Rather than stopping at basic CRUD operations, the backend is engineered around production-grade reliability—solving concurrent inventory race conditions, stateless token authentication, ORM query optimization, and real-time revenue aggregation.
+
+---
+
+## Real-World Use Cases & Why It Matters
+* **For Online Shoppers:** Provides fast product discovery across 6 categories (*Mobiles & Tablets, Electronics & Laptops, Gaming & Audio, Fashion & Footwear, Watches & Bags, Home & Kitchen*) with live keyword search, price/rating sorting, discount/MRP breakdowns, quick-view product modals, persistent carts, and order tracking.
+* **For Store Owners & Sellers:** Eliminates manual spreadsheet tracking via an integrated **Seller Hub** that computes live Gross Merchandise Value (GMV), flags low-stock inventory (`≤ 15` units), and enables one-click order fulfillment status updates (`PENDING` → `CONFIRMED` → `SHIPPED` → `DELIVERED`).
+* **For High-Concurrency Retail Operations:** Protects inventory accuracy during flash sales by locking database rows during checkout so multiple buyers cannot purchase the same last unit simultaneously.
+
+---
+
+## System Architecture & Engineering Highlights
+
+1. **ACID-Compliant Checkout & Concurrency Control (`orders/views.py`):**
+   * Wraps order creation, stock deduction, and cart clearing inside `django.db.transaction.atomic()`.
+   * Uses row-level database locking (`Product.objects.select_for_update()`) when validating inventory during checkout—preventing overselling and automatically rolling back the transaction if stock runs out mid-request.
+2. **Custom User Schema & Stateless JWT Authentication (`users/`):**
+   * Extends Django's `AbstractUser` (`AUTH_USER_MODEL = 'users.User'`) prior to initial database migrations to support phone numbers and shipping addresses natively.
+   * Secures cart, checkout, order history, and seller analytics endpoints using `djangorestframework-simplejwt` (`Bearer` access & refresh tokens).
+3. **N+1 ORM Query Elimination (`products/` & `orders/`):**
+   * Uses `.select_related('category')` on product catalog queries and `.prefetch_related('items')` on customer and dashboard order queries, keeping database round-trips constant regardless of catalog or order volume.
+4. **Production Cloud Deployment (`Render` + `Gunicorn` + `WhiteNoise`):**
+   * Configured with `Gunicorn` WSGI workers and `WhiteNoise` static asset serving for cloud hosting.
+
+---
 
 ## Key Features
-- **Marketplace Storefront:** 36+ products across 6 categories with real-time search, category filtering, price/rating sorting, discount/MRP calculation, and product quick-view modals.
-- **Stateless JWT Authentication:** Custom `AbstractUser` model supporting user registration, login, and token-based session persistence.
-- **Persistent Cart & Instant Checkout:** Slide-over shopping cart with live quantity updates, one-click *Buy Now* flow, and order history tracking.
-- **Race-Condition-Safe Inventory:** Uses `transaction.atomic()` and row-level `select_for_update()` database locks during checkout to prevent overselling under concurrent traffic.
-- **Seller & Executive Hub:** Live Gross Merchandise Value (GMV) KPIs, order fulfillment status management, and automated low-stock alerts.
+* **Multi-Category Storefront:** 36 curated SKUs across 6 departments with instant search, category filtering, price/rating sorting, discount percentages, and quick-view specification modals.
+* **Persistent Shopping Cart & Instant Checkout:** Authenticated cart drawer with live `+`/`-` quantity controls, dynamic subtotal calculation, and one-click **Buy Now** checkout.
+* **Customer Order Lifecycle Tracking:** Dedicated **Returns & Orders** view displaying itemized receipts, shipping destinations, and live delivery status badges.
+* **Executive Seller Hub:** Real-time dashboard tracking Gross Revenue (GMV), total orders, active SKUs, registered users, low-stock alerts, and interactive order status controls.
+
+---
 
 ## Tech Stack
-- **Backend:** Python, Django 6, Django REST Framework, SimpleJWT, Django CORS Headers
-- **Frontend:** HTML5, Tailwind CSS, Vanilla JavaScript (Fetch API)
-- **Database:** SQLite (Development) / PostgreSQL-ready
+* **Backend:** Python 3.12, Django 6, Django REST Framework, SimpleJWT, Django CORS Headers
+* **Frontend:** HTML5, Tailwind CSS, Vanilla JavaScript (Asynchronous REST Fetch API)
+* **Deployment & Server:** Render Cloud, Gunicorn, WhiteNoise
+* **Database:** SQLite (Demo/Development) / PostgreSQL-compatible ORM schema
 
-## API Endpoints
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/auth/register/` | Register a new user |
-| `POST` | `/api/auth/login/` | Obtain JWT access & refresh tokens |
-| `GET` | `/api/products/` | List, search, filter, and sort active products |
-| `POST` | `/api/products/seed/` | Populate 36 sample products across 6 categories |
-| `GET/POST` | `/api/cart/` | View cart items or add a product |
-| `GET/POST` | `/api/orders/` | View order history or place an atomic order |
-| `GET` | `/api/dashboard/analytics/` | Fetch GMV revenue, order counts, and low-stock alerts |
+---
 
-## Local Setup
-1. Clone the repository: `git clone https://github.com/meghanadarsiai-code/ShopSphere.git`
-2. Create and activate a virtual environment: `python -m venv venv` then `.\venv\Scripts\activate`
-3. Install dependencies: `pip install -r requirements.txt`
-4. Run migrations and start the server: `python manage.py migrate` then `python manage.py runserver`
-5. Open `http://127.0.0.1:8000/` and click **Load 16 Products** in the top navigation bar.
+## REST API Endpoints
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/api/auth/register/` | Public | Register a new customer account |
+| `POST` | `/api/auth/login/` | Public | Authenticate user and receive JWT `access` & `refresh` tokens |
+| `GET` | `/api/products/` | Public | List, search (`?search=`), filter (`?category=`), and sort (`?ordering=`) products |
+| `POST` | `/api/products/seed/` | Public | Populate all 36 sample products across 6 categories |
+| `GET` / `POST` | `/api/cart/` | JWT | Retrieve current user's cart items or add a product |
+| `PATCH` / `DELETE` | `/api/cart/<id>/` | JWT | Update item quantity or remove item from cart |
+| `GET` / `POST` | `/api/orders/` | JWT | Retrieve user order history or execute atomic checkout |
+| `PATCH` | `/api/orders/<id>/status/` | JWT | Update order fulfillment status (`CONFIRMED`, `SHIPPED`, `DELIVERED`, etc.) |
+| `GET` | `/api/dashboard/analytics/` | JWT | Fetch live GMV revenue, order KPIs, and low-stock alerts |
+
+---
+
+## Local Installation & Setup
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/meghanadarsiai-code/ShopSphere.git](https://github.com/meghanadarsiai-code/ShopSphere.git)
+   cd ShopSphere
